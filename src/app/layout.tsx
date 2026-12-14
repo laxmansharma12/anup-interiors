@@ -9,11 +9,16 @@ const cormorant = localFont({
   variable: "--font-cormorant",
 });
 
-const plusJakarta = localFont({
-  src: "./fonts/plus-jakarta-sans-latin.woff2",
-  weight: "400 700",
+const avenir = localFont({
+  src: [
+    { path: "./fonts/AvenirNextLTPro-Regular.otf", weight: "400", style: "normal" },
+    { path: "./fonts/AvenirNextLTPro-It.otf", weight: "400", style: "italic" },
+    { path: "./fonts/AvenirNextLTPro-Medium.otf", weight: "500", style: "normal" },
+    { path: "./fonts/AvenirNextLTPro-Demi.otf", weight: "600", style: "normal" },
+    { path: "./fonts/AvenirNextLTPro-Bold.otf", weight: "700", style: "normal" },
+  ],
   display: "swap",
-  variable: "--font-plus-jakarta",
+  variable: "--font-avenir",
 });
 
 export const metadata: Metadata = {
@@ -40,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${plusJakarta.variable}`}>
+    <html lang="en" className={`${cormorant.variable} ${avenir.variable}`}>
       <body className="min-h-screen bg-ivory text-navy antialiased selection:bg-gold/20 selection:text-navy">
         {children}
       </body>

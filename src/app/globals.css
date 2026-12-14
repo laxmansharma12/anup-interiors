@@ -16,7 +16,7 @@ html {
 body {
   background-color: var(--bg-ivory);
   color: var(--ink-navy);
-  font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+  font-family: var(--font-avenir), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }

@@ -107,14 +107,14 @@ async function ensureMongoSeeded(): Promise<void> {
     if (leadCount === 0 && local.consultations.length > 0) {
       await ConsultationLeadModel.insertMany(
         [...local.consultations].reverse(),
-        { ordered: false }
+        { ordered: false },
       );
     }
 
     await SiteConfigModel.findOneAndUpdate(
       { key: "initialSeed" },
       { $set: { seeded: true } },
-      { upsert: true }
+      { upsert: true },
     );
   })().catch((err) => {
     seedPromise = null;
@@ -146,15 +146,15 @@ export async function readStore(): Promise<SiteStore> {
 
   return {
     festiveOffer: configDoc?.festiveOffer
-      ? stripMongoFields(
-          configDoc.festiveOffer as unknown as Record<string, unknown>
-        ) as unknown as FestiveOffer
+      ? (stripMongoFields(
+          configDoc.festiveOffer as unknown as Record<string, unknown>,
+        ) as unknown as FestiveOffer)
       : DEFAULT_STORE.festiveOffer,
     portfolio: portfolioDocs.map((d) =>
-      stripMongoFields(d as unknown as Record<string, unknown>)
+      stripMongoFields(d as unknown as Record<string, unknown>),
     ) as unknown as PortfolioItem[],
     consultations: leadDocs.map((d) =>
-      stripMongoFields(d as unknown as Record<string, unknown>)
+      stripMongoFields(d as unknown as Record<string, unknown>),
     ) as unknown as ConsultationLead[],
   };
 }
@@ -169,7 +169,7 @@ export async function writeStore(nextStore: SiteStore): Promise<void> {
   await SiteConfigModel.findOneAndUpdate(
     { key: "festiveOffer" },
     { $set: { festiveOffer: nextStore.festiveOffer } },
-    { upsert: true }
+    { upsert: true },
   );
 }
 
@@ -188,7 +188,7 @@ export async function getPortfolioItems(filters?: {
     }
     if (city && city !== "all") {
       items = items.filter(
-        (item) => item.city.toLowerCase() === city.toLowerCase()
+        (item) => item.city.toLowerCase() === city.toLowerCase(),
       );
     }
     return items;
@@ -200,16 +200,21 @@ export async function getPortfolioItems(filters?: {
     query.category = category;
   }
   if (city && city !== "all") {
-    query.city = new RegExp(`^${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+    query.city = new RegExp(
+      `^${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+      "i",
+    );
   }
 
   const docs = await PortfolioItemModel.find(query).sort({ _id: -1 }).lean();
   return docs.map((d) =>
-    stripMongoFields(d as unknown as Record<string, unknown>)
+    stripMongoFields(d as unknown as Record<string, unknown>),
   ) as unknown as PortfolioItem[];
 }
 
-export async function addPortfolioItem(item: PortfolioItem): Promise<PortfolioItem> {
+export async function addPortfolioItem(
+  item: PortfolioItem,
+): Promise<PortfolioItem> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
     store.portfolio = [item, ...store.portfolio];
@@ -220,12 +225,12 @@ export async function addPortfolioItem(item: PortfolioItem): Promise<PortfolioIt
   await ensureMongoSeeded();
   const created = await PortfolioItemModel.create(item);
   return stripMongoFields(
-    created.toObject() as unknown as Record<string, unknown>
+    created.toObject() as unknown as Record<string, unknown>,
   ) as unknown as PortfolioItem;
 }
 
 export async function deletePortfolioItem(
-  id: string
+  id: string,
 ): Promise<PortfolioItem | null> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -239,7 +244,7 @@ export async function deletePortfolioItem(
   const deleted = await PortfolioItemModel.findOneAndDelete({ id }).lean();
   return deleted
     ? (stripMongoFields(
-        deleted as unknown as Record<string, unknown>
+        deleted as unknown as Record<string, unknown>,
       ) as unknown as PortfolioItem)
     : null;
 }
@@ -253,12 +258,12 @@ export async function getConsultationLeads(): Promise<ConsultationLead[]> {
   await ensureMongoSeeded();
   const docs = await ConsultationLeadModel.find().sort({ _id: -1 }).lean();
   return docs.map((d) =>
-    stripMongoFields(d as unknown as Record<string, unknown>)
+    stripMongoFields(d as unknown as Record<string, unknown>),
   ) as unknown as ConsultationLead[];
 }
 
 export async function addConsultationLead(
-  lead: ConsultationLead
+  lead: ConsultationLead,
 ): Promise<ConsultationLead> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -270,7 +275,7 @@ export async function addConsultationLead(
   await ensureMongoSeeded();
   const created = await ConsultationLeadModel.create(lead);
   return stripMongoFields(
-    created.toObject() as unknown as Record<string, unknown>
+    created.toObject() as unknown as Record<string, unknown>,
   ) as unknown as ConsultationLead;
 }
 
@@ -284,13 +289,13 @@ export async function getFestiveOffer(): Promise<FestiveOffer> {
   const doc = await SiteConfigModel.findOne({ key: "festiveOffer" }).lean();
   return doc?.festiveOffer
     ? (stripMongoFields(
-        doc.festiveOffer as unknown as Record<string, unknown>
+        doc.festiveOffer as unknown as Record<string, unknown>,
       ) as unknown as FestiveOffer)
     : DEFAULT_STORE.festiveOffer;
 }
 
 export async function updateFestiveOffer(
-  offer: FestiveOffer
+  offer: FestiveOffer,
 ): Promise<FestiveOffer> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -303,12 +308,12 @@ export async function updateFestiveOffer(
   const updated = await SiteConfigModel.findOneAndUpdate(
     { key: "festiveOffer" },
     { $set: { festiveOffer: offer } },
-    { upsert: true, new: true }
+    { upsert: true, new: true },
   ).lean();
 
   return updated?.festiveOffer
     ? (stripMongoFields(
-        updated.festiveOffer as unknown as Record<string, unknown>
+        updated.festiveOffer as unknown as Record<string, unknown>,
       ) as unknown as FestiveOffer)
     : offer;
 }

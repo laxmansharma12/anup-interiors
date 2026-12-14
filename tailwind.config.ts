@@ -26,7 +26,7 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ["var(--font-plus-jakarta)", "sans-serif"],
+        sans: ["var(--font-avenir)", "sans-serif"],
         serif: ["var(--font-cormorant)", "serif"],
       },
     },
