@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ChevronLeft,
@@ -15,6 +15,7 @@ import {
   PortfolioItem,
 } from "@/data/siteData";
 import { getOptimizedImageUrl } from "@/lib/imageUrl";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 import HorizontalScrollStrip from "./HorizontalScrollStrip";
 
 interface PortfolioGalleryProps {
@@ -38,6 +39,11 @@ export default function PortfolioGallery({
   const [selectedCity, setSelectedCity] = useState(initialCity);
   const [activeItem, setActiveItem] = useState<PortfolioItem | null>(null);
   const [slideIdx, setSlideIdx] = useState(0);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+
+  useBodyScrollLock(Boolean(activeItem), lightboxRef, () =>
+    setActiveItem(null)
+  );
 
   const cities = useMemo(() => {
     const set = new Set(items.map((item) => item.city).filter(Boolean));
@@ -202,11 +208,12 @@ export default function PortfolioGallery({
             onClick={() => setActiveItem(null)}
           >
             <motion.div
+              ref={lightboxRef}
               initial={{ opacity: 0, scale: 0.96, y: 14 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 14 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative grid max-h-[92dvh] w-full max-w-5xl overflow-y-auto rounded-3xl border border-white/10 bg-ivory-warm shadow-2xl lg:grid-cols-12"
+              className="relative grid max-h-[88dvh] w-full max-w-5xl overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-ivory-warm shadow-2xl lg:grid-cols-12"
             >
               <button
                 type="button"

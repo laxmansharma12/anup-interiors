@@ -1,26 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowRight,
   ChevronDown,
-  ChevronRight,
   Compass,
   Home,
   Instagram,
   LayoutGrid,
   MapPin,
   Menu,
-  MessageCircle,
   Phone,
   SlidersHorizontal,
   Sparkles,
   X,
 } from "lucide-react";
 import { CONTACT_INFO, PORTFOLIO_CATEGORIES } from "@/data/siteData";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface NavbarProps {
   onOpenConsultation: (defaultCategory?: string) => void;
@@ -29,17 +28,70 @@ interface NavbarProps {
 export default function Navbar({ onOpenConsultation }: NavbarProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuTop, setMenuTop] = useState(68);
   const [portfolioOpen, setPortfolioOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const toggleMobileMenu = () => {
+    if (!mobileOpen) {
+      const bottom = headerRef.current?.getBoundingClientRect().bottom ?? 60;
+      setMenuTop(Math.round(bottom) + 8);
+    }
+    setMobileOpen((prev) => !prev);
+  };
+
+  useBodyScrollLock(mobileOpen, menuRef, () => setMobileOpen(false));
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const handleOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      const inHeader = headerRef.current?.contains(target);
+      const inMenu = menuRef.current?.contains(target);
+      if (!inHeader && !inMenu) {
+        setMobileOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, [mobileOpen]);
 
   const navItemClass = (active: boolean) =>
-    `flex items-center justify-between rounded-2xl px-3.5 py-3 text-sm font-semibold transition ${
+    `flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
       active
-        ? "bg-navy text-ivory shadow-sm"
-        : "bg-white/80 text-navy hover:bg-white"
+        ? "border-navy bg-navy text-ivory shadow-sm"
+        : "border-navy/10 bg-white text-navy hover:border-gold/40"
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-navy/10 bg-[#F4F2ED]/95 backdrop-blur-md">
+    <>
+      {/* Full-Screen Glass Blur Backdrop when mobile menu is open */}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => setMobileOpen(false)}
+            aria-hidden="true"
+            className="fixed inset-0 z-[35] bg-navy-dark/45 lg:hidden"
+          />
+        )}
+      </AnimatePresence>
+
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-40 border-b border-navy/10 bg-[#F4F2ED]/95 backdrop-blur-md"
+      >
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 sm:px-6 lg:px-8">
         {/* Logo matching #F4F2ED ivory surface seamlessly */}
         <Link
@@ -169,16 +221,15 @@ export default function Navbar({ onOpenConsultation }: NavbarProps) {
           <button
             type="button"
             onClick={() => onOpenConsultation()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-navy px-3.5 py-2 text-[11px] font-semibold tracking-wide text-ivory shadow-sm transition hover:bg-navy-light sm:px-5 sm:py-2.5 sm:text-xs"
+            className="hidden items-center gap-2 rounded-full bg-navy px-5 py-2.5 text-xs font-semibold tracking-wide text-ivory shadow-sm transition hover:bg-navy-light sm:inline-flex"
           >
-            <Sparkles className="h-3 w-3 text-gold-light sm:h-3.5 sm:w-3.5" />
-            <span className="sm:hidden">Free Quote</span>
-            <span className="hidden sm:inline">Book Free Consultation</span>
+            <Sparkles className="h-3.5 w-3.5 text-gold-light" />
+            Book Free Consultation
           </button>
 
           <button
             type="button"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            onClick={toggleMobileMenu}
             className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition lg:hidden ${
               mobileOpen
                 ? "border-navy bg-navy text-ivory"
@@ -191,38 +242,34 @@ export default function Navbar({ onOpenConsultation }: NavbarProps) {
           </button>
         </div>
       </div>
+    </header>
 
-      {/* Animated Mobile Navigation Drawer */}
+      {/* Floating Compact Mobile Navigation Overlay (fixed outside sticky header) */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
-            className="overflow-hidden border-t border-navy/10 bg-[#F4F2ED] shadow-xl lg:hidden"
+            ref={menuRef}
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            style={{ top: menuTop }}
+            className="fixed inset-x-3 z-50 overflow-hidden rounded-2xl border border-navy/15 bg-[#F4F2ED] shadow-2xl lg:hidden"
           >
-            <div className="max-h-[calc(100dvh-64px)] space-y-4 overflow-y-auto px-4 pb-6 pt-4">
-              {/* Primary Pages */}
-              <div className="space-y-2">
-                <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-navy/50">
-                  Navigation
-                </p>
-
+            <div className="max-h-[65dvh] space-y-2.5 overflow-y-auto overscroll-contain p-3">
+              {/* Primary Pages in compact 2x2 grid */}
+              <div className="grid grid-cols-2 gap-2">
                 <Link
                   href="/"
                   onClick={() => setMobileOpen(false)}
                   className={navItemClass(pathname === "/")}
                 >
-                  <span className="flex items-center gap-3">
-                    <Home
-                      className={`h-4 w-4 ${
-                        pathname === "/" ? "text-gold-light" : "text-gold"
-                      }`}
-                    />
-                    Home
-                  </span>
-                  <ChevronRight className="h-4 w-4 opacity-50" />
+                  <Home
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      pathname === "/" ? "text-gold-light" : "text-gold"
+                    }`}
+                  />
+                  <span>Home</span>
                 </Link>
 
                 <Link
@@ -230,17 +277,12 @@ export default function Navbar({ onOpenConsultation }: NavbarProps) {
                   onClick={() => setMobileOpen(false)}
                   className={navItemClass(pathname === "/locations")}
                 >
-                  <span className="flex items-center gap-3">
-                    <MapPin
-                      className={`h-4 w-4 ${
-                        pathname === "/locations"
-                          ? "text-gold-light"
-                          : "text-gold"
-                      }`}
-                    />
-                    Work Locations
-                  </span>
-                  <ChevronRight className="h-4 w-4 opacity-50" />
+                  <MapPin
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      pathname === "/locations" ? "text-gold-light" : "text-gold"
+                    }`}
+                  />
+                  <span>Locations</span>
                 </Link>
 
                 <Link
@@ -248,36 +290,46 @@ export default function Navbar({ onOpenConsultation }: NavbarProps) {
                   onClick={() => setMobileOpen(false)}
                   className={navItemClass(pathname === "/about")}
                 >
-                  <span className="flex items-center gap-3">
-                    <Compass
-                      className={`h-4 w-4 ${
-                        pathname === "/about" ? "text-gold-light" : "text-gold"
-                      }`}
-                    />
-                    About Studio
-                  </span>
-                  <ChevronRight className="h-4 w-4 opacity-50" />
+                  <Compass
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      pathname === "/about" ? "text-gold-light" : "text-gold"
+                    }`}
+                  />
+                  <span>About Us</span>
+                </Link>
+
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className={navItemClass(pathname === "/admin")}
+                >
+                  <SlidersHorizontal
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      pathname === "/admin" ? "text-gold-light" : "text-gold"
+                    }`}
+                  />
+                  <span>Studio Push</span>
                 </Link>
               </div>
 
-              {/* Furniture Portfolio Card */}
-              <div className="rounded-2xl border border-navy/10 bg-white p-3.5 shadow-sm">
-                <div className="mb-2.5 flex items-center justify-between">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-navy">
-                    <LayoutGrid className="h-3.5 w-3.5 text-gold" />
+              {/* Compact Furniture Portfolio Card */}
+              <div className="rounded-xl border border-navy/10 bg-white p-2.5 shadow-sm">
+                <div className="mb-2 flex items-center justify-between px-0.5">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-navy">
+                    <LayoutGrid className="h-3 w-3 text-gold" />
                     Furniture Portfolio
                   </span>
                   <Link
                     href="/portfolio"
                     onClick={() => setMobileOpen(false)}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-gold hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-gold hover:underline"
                   >
                     View All
                     <ArrowRight className="h-3 w-3" />
                   </Link>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   {PORTFOLIO_CATEGORIES.map((cat) => {
                     const active = pathname === `/portfolio/${cat.slug}`;
                     return (
@@ -285,82 +337,42 @@ export default function Navbar({ onOpenConsultation }: NavbarProps) {
                         key={cat.slug}
                         href={`/portfolio/${cat.slug}`}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-xs font-semibold transition ${
+                        className={`truncate rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
                           active
-                            ? "border-gold bg-gold text-white shadow-sm"
+                            ? "border-gold bg-gold text-white"
                             : "border-navy/10 bg-ivory-warm text-navy/85 hover:border-gold/50"
                         }`}
                       >
-                        <span className="truncate">{cat.name}</span>
+                        {cat.name}
                       </Link>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Studio Push (Admin) */}
-              <Link
-                href="/admin"
-                onClick={() => setMobileOpen(false)}
-                className={navItemClass(pathname === "/admin")}
-              >
-                <span className="flex items-center gap-3">
-                  <SlidersHorizontal
-                    className={`h-4 w-4 ${
-                      pathname === "/admin" ? "text-gold-light" : "text-gold"
-                    }`}
-                  />
-                  Studio Push (Admin)
-                </span>
-                <ChevronRight className="h-4 w-4 opacity-50" />
-              </Link>
-
-              {/* Quick Connect + Primary CTA */}
-              <div className="space-y-2.5 border-t border-navy/10 pt-3">
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={CONTACT_INFO.phoneHref}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy/15 bg-white py-2.5 text-xs font-semibold text-navy"
-                  >
-                    <Phone className="h-3.5 w-3.5 text-gold" />
-                    Call
-                  </a>
-                  <a
-                    href={CONTACT_INFO.whatsappHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy/15 bg-white py-2.5 text-xs font-semibold text-navy"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 text-gold" />
-                    WhatsApp
-                  </a>
-                  <a
-                    href={CONTACT_INFO.instagramUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy/15 bg-white py-2.5 text-xs font-semibold text-navy"
-                  >
-                    <Instagram className="h-3.5 w-3.5 text-gold" />
-                    Instagram
-                  </a>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    onOpenConsultation();
-                  }}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-gold py-3 text-sm font-semibold text-white shadow-md transition hover:bg-gold-light"
+              {/* Subtle Quick Links Row */}
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href={CONTACT_INFO.phoneHref}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy/10 bg-white py-2 text-[11px] font-semibold text-navy"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  Book Free Consultation
-                </button>
+                  <Phone className="h-3 w-3 text-gold" />
+                  {CONTACT_INFO.phoneDisplay}
+                </a>
+                <a
+                  href={CONTACT_INFO.instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy/10 bg-white py-2 text-[11px] font-semibold text-navy"
+                >
+                  <Instagram className="h-3 w-3 text-gold" />
+                  {CONTACT_INFO.instagramHandle}
+                </a>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
-    </header>
+    </>
   );
 }

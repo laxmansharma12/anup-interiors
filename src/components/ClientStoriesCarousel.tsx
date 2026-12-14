@@ -28,8 +28,6 @@ export default function ClientStoriesCarousel({
   const [scrollState, setScrollState] = useState({
     canLeft: false,
     canRight: stories.length > 1,
-    thumbWidthPct: Math.max(25, Math.round(100 / Math.max(1, stories.length))),
-    thumbLeftPct: 0,
   });
 
   const showMobileCarousel = stories.length > 1;
@@ -41,17 +39,10 @@ export default function ClientStoriesCarousel({
 
     const { scrollLeft, scrollWidth, clientWidth } = el;
     const overflow = Math.max(0, scrollWidth - clientWidth);
-    const thumbWidthPct =
-      overflow <= 2
-        ? 100
-        : Math.max(22, Math.min(85, Math.round((clientWidth / scrollWidth) * 100)));
-    const ratio = overflow <= 2 ? 0 : Math.min(1, Math.max(0, scrollLeft / overflow));
 
     setScrollState({
       canLeft: scrollLeft > 6,
       canRight: scrollLeft < overflow - 6,
-      thumbWidthPct,
-      thumbLeftPct: ratio * (100 - thumbWidthPct),
     });
 
     const firstCard = el.firstElementChild as HTMLElement | null;
@@ -237,20 +228,6 @@ export default function ClientStoriesCarousel({
           >
             <ChevronRight className="h-4 w-4" />
           </button>
-        </div>
-
-        {/* Beautiful Horizontal Scroll Progress Bar */}
-        <div
-          aria-hidden="true"
-          className="relative h-1.5 w-40 overflow-hidden rounded-full bg-navy/10"
-        >
-          <div
-            className="absolute inset-y-0 rounded-full bg-gradient-to-r from-gold via-gold-light to-gold shadow-[0_0_8px_rgba(196,157,82,0.55)] transition-[left,width] duration-150 ease-out"
-            style={{
-              width: `${scrollState.thumbWidthPct}%`,
-              left: `${scrollState.thumbLeftPct}%`,
-            }}
-          />
         </div>
       </div>
     </div>

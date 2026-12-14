@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   CheckCircle2,
@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { CONTACT_INFO, PORTFOLIO_CATEGORIES } from "@/data/siteData";
+import { useBodyScrollLock } from "@/lib/useBodyScrollLock";
 
 interface ConsultationModalProps {
   isOpen: boolean;
@@ -35,6 +36,9 @@ export default function ConsultationModal({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const modalRef = useRef<HTMLDivElement>(null);
+
+  useBodyScrollLock(isOpen, modalRef, onClose);
 
   useEffect(() => {
     if (defaultCategory) {
@@ -89,16 +93,17 @@ export default function ConsultationModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-navy-dark/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-dark/70 p-3 backdrop-blur-sm sm:p-4"
           onClick={onClose}
         >
           <motion.div
+            ref={modalRef}
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 16 }}
             transition={{ duration: 0.25 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-t-3xl border border-navy/10 bg-ivory-warm shadow-2xl sm:rounded-3xl md:grid-cols-5"
+            className="relative grid max-h-[88dvh] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-3xl border border-navy/10 bg-ivory-warm shadow-2xl md:grid-cols-5"
           >
             <button
               type="button"
