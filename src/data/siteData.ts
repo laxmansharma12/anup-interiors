@@ -18,9 +18,9 @@ export const CONTACT_INFO: ContactInfo = {
     "https://wa.me/917570008940?text=Hi%20Anup%20Interiors%2C%20I%20would%20like%20to%20discuss%20an%20interior%20design%20project.",
   email: "anupsharmawe@gmail.com",
   emailHref: "mailto:anupsharmawe@gmail.com",
-  instagramHandle: "@raj_interior_work1",
+  instagramHandle: "@anup_interior_work",
   instagramUrl:
-    "https://www.instagram.com/raj_interior_work1?jplx=aGpoN3U5eDN0dzlu",
+    "https://www.instagram.com/anup_interior_work?avpt=MWpjczBzNXNod3AyOA==",
   officeMapUrl: "https://maps.app.goo.gl/mosZubJSerfgpKbs7",
 };
 
