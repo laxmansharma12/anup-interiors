@@ -102,6 +102,11 @@ export const PORTFOLIO_CATEGORIES: PortfolioCategory[] = [
     "slug": "tv-unit",
     "name": "TV Units",
     "subtitle": "Statement media walls, marble panels, and bespoke wooden display cabinets."
+  },
+  {
+    "slug": "pooja-unit",
+    "name": "Pooja Unit",
+    "subtitle": "Sacred mandirs, carved wooden panels, jaali doors, and warm backlit niches."
   }
 ];
 
