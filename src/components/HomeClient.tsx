@@ -12,7 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import {
-  CLIENT_STORIES,
+  ClientStory,
   FestiveOffer,
   HOME_FAQS,
   PORTFOLIO_CATEGORIES,
@@ -30,6 +30,7 @@ import ClientStoriesCarousel from "./ClientStoriesCarousel";
 interface HomeClientProps {
   festiveOffer: FestiveOffer;
   portfolio: PortfolioItem[];
+  clientStories: ClientStory[];
 }
 
 const PILLARS = [
@@ -58,6 +59,7 @@ const PILLARS = [
 export default function HomeClient({
   festiveOffer,
   portfolio,
+  clientStories,
 }: HomeClientProps) {
 
   return (
@@ -273,21 +275,23 @@ export default function HomeClient({
           </section>
 
           {/* CLIENT STORIES */}
-          <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
-            <div className="mb-8 text-center sm:mb-10">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
-                Happy Homeowners
-              </p>
-              <h2 className="font-display mt-2 text-3xl font-semibold text-navy sm:text-4xl lg:text-5xl">
-                Recent Homes & Reviews
-              </h2>
-            </div>
+          {clientStories.length > 0 && (
+            <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-20 lg:px-8">
+              <div className="mb-8 text-center sm:mb-10">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold">
+                  Happy Homeowners
+                </p>
+                <h2 className="font-display mt-2 text-3xl font-semibold text-navy sm:text-4xl lg:text-5xl">
+                  Recent Homes & Reviews
+                </h2>
+              </div>
 
-            <ClientStoriesCarousel
-              stories={CLIENT_STORIES}
-              onRequestQuote={(homeType) => openConsultation(homeType)}
-            />
-          </section>
+              <ClientStoriesCarousel
+                stories={clientStories}
+                onRequestQuote={(homeType) => openConsultation(homeType)}
+              />
+            </section>
+          )}
 
           {/* FAQs */}
           <div className="border-t border-navy/10 bg-ivory-warm">

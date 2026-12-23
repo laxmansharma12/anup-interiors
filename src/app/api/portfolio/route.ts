@@ -1,14 +1,75 @@
 import { NextResponse } from "next/server";
-import fs from "fs/promises";
-import path from "path";
 import { PORTFOLIO_CATEGORIES, PortfolioItem } from "@/data/siteData";
 import { deleteImageKitFiles } from "@/lib/imagekit";
+import { resolveOrderedFormDataMedia } from "@/lib/localUploads";
 import {
   addPortfolioItem,
   deletePortfolioItem,
+  getPortfolioItemById,
   getPortfolioItems,
   isAdminAuthorized,
+  updatePortfolioItem,
 } from "@/lib/store";
+
+async function parsePortfolioPayload(request: Request): Promise<{
+  id?: string;
+  title: string;
+  description: string;
+  category: string;
+  city: string;
+  area: string;
+  features: string[];
+  images: string[];
+  imageFileIds: string[];
+}> {
+  const contentType = request.headers.get("content-type") || "";
+
+  if (contentType.includes("multipart/form-data")) {
+    const formData = await request.formData();
+    const id = String(formData.get("id") || "").trim() || undefined;
+    const title = String(formData.get("title") || "").trim();
+    const description = String(formData.get("description") || "").trim();
+    const category = String(formData.get("category") || "modular-kitchen").trim();
+    const city = String(formData.get("city") || "Bengaluru").trim();
+    const area = String(formData.get("area") || "").trim();
+    const features = String(formData.get("features") || "")
+      .split("\n")
+      .map((f) => f.trim())
+      .filter(Boolean);
+
+    const { images, imageFileIds } = await resolveOrderedFormDataMedia(formData);
+    return {
+      id,
+      title,
+      description,
+      category,
+      city,
+      area,
+      features,
+      images,
+      imageFileIds,
+    };
+  }
+
+  const body = await request.json();
+  return {
+    id: body.id ? String(body.id).trim() : undefined,
+    title: String(body.title || "").trim(),
+    description: String(body.description || "").trim(),
+    category: String(body.category || "modular-kitchen").trim(),
+    city: String(body.city || "Bengaluru").trim(),
+    area: String(body.area || "").trim(),
+    features: Array.isArray(body.features)
+      ? body.features.map((f: unknown) => String(f).trim()).filter(Boolean)
+      : [],
+    images: Array.isArray(body.images)
+      ? body.images.map((u: unknown) => String(u).trim()).filter(Boolean)
+      : [],
+    imageFileIds: Array.isArray(body.imageFileIds)
+      ? body.imageFileIds.map((id: unknown) => String(id).trim()).filter(Boolean)
+      : [],
+  };
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -26,89 +87,31 @@ export async function POST(request: Request) {
   }
 
   try {
-    const contentType = request.headers.get("content-type") || "";
-    let title = "";
-    let description = "";
-    let category = "modular-kitchen";
-    let city = "Bengaluru";
-    let area = "Whitefield";
-    let features: string[] = [];
-    const uploadedImages: string[] = [];
-    const imageFileIds: string[] = [];
+    const payload = await parsePortfolioPayload(request);
 
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await request.formData();
-      title = String(formData.get("title") || "").trim();
-      description = String(formData.get("description") || "").trim();
-      category = String(formData.get("category") || "modular-kitchen").trim();
-      city = String(formData.get("city") || "Bengaluru").trim();
-      area = String(formData.get("area") || "").trim();
-      const rawFeatures = String(formData.get("features") || "");
-      features = rawFeatures
-        .split("\n")
-        .map((f) => f.trim())
-        .filter(Boolean);
-
-      const imageUrlsRaw = String(formData.get("imageUrls") || "");
-      for (const u of imageUrlsRaw.split("\n").map((s) => s.trim()).filter(Boolean)) {
-        uploadedImages.push(u);
-      }
-
-      const files = formData.getAll("files");
-      const uploadsDir = path.join(process.cwd(), "public", "uploads");
-      await fs.mkdir(uploadsDir, { recursive: true });
-
-      for (const entry of files) {
-        if (entry instanceof File && entry.size > 0) {
-          const safeName = entry.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-          const fileName = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}-${safeName}`;
-          const buffer = Buffer.from(await entry.arrayBuffer());
-          await fs.writeFile(path.join(uploadsDir, fileName), buffer);
-          uploadedImages.push(`/uploads/${fileName}`);
-        }
-      }
-    } else {
-      const body = await request.json();
-      title = String(body.title || "").trim();
-      description = String(body.description || "").trim();
-      category = String(body.category || "modular-kitchen").trim();
-      city = String(body.city || "Bengaluru").trim();
-      area = String(body.area || "").trim();
-      features = Array.isArray(body.features)
-        ? body.features.map((f: unknown) => String(f).trim()).filter(Boolean)
-        : [];
-      if (Array.isArray(body.images)) {
-        uploadedImages.push(
-          ...body.images.map((u: unknown) => String(u).trim()).filter(Boolean)
-        );
-      }
-      if (Array.isArray(body.imageFileIds)) {
-        imageFileIds.push(
-          ...body.imageFileIds.map((id: unknown) => String(id).trim()).filter(Boolean)
-        );
-      }
-    }
-
-    if (!title || uploadedImages.length === 0) {
+    if (!payload.title || payload.images.length === 0) {
       return NextResponse.json(
         { error: "Title and at least one image are required." },
         { status: 400 }
       );
     }
 
-    const catObj = PORTFOLIO_CATEGORIES.find((c) => c.slug === category);
+    const catObj = PORTFOLIO_CATEGORIES.find((c) => c.slug === payload.category);
     const newItem: PortfolioItem = {
-      id: `${category}-${Date.now()}`,
-      category,
-      categoryName: catObj?.name || category,
-      title,
+      id: `${payload.category}-${Date.now()}`,
+      category: payload.category,
+      categoryName: catObj?.name || payload.category,
+      title: payload.title,
       description:
-        description || `Bespoke ${catObj?.name || "interior"} crafted by Anup Interiors in ${city}.`,
-      features,
-      images: uploadedImages,
-      ...(imageFileIds.length > 0 ? { imageFileIds } : {}),
-      city,
-      area: area || city,
+        payload.description ||
+        `Bespoke ${catObj?.name || "interior"} crafted by Anup Interiors in ${payload.city}.`,
+      features: payload.features,
+      images: payload.images,
+      ...(payload.imageFileIds.length > 0
+        ? { imageFileIds: payload.imageFileIds }
+        : {}),
+      city: payload.city,
+      area: payload.area || payload.city,
       year: new Date().getFullYear(),
       featured: true,
     };
@@ -120,6 +123,62 @@ export async function POST(request: Request) {
     console.error("Portfolio POST error:", err);
     return NextResponse.json(
       { error: "Failed to save portfolio item." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  if (!isAdminAuthorized(request)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const payload = await parsePortfolioPayload(request);
+
+    if (!payload.id || !payload.title || payload.images.length === 0) {
+      return NextResponse.json(
+        { error: "Item id, title, and at least one image are required." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await getPortfolioItemById(payload.id);
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Portfolio item not found." },
+        { status: 404 }
+      );
+    }
+
+    const catObj = PORTFOLIO_CATEGORIES.find((c) => c.slug === payload.category);
+    const updated = await updatePortfolioItem(payload.id, {
+      category: payload.category,
+      categoryName: catObj?.name || payload.category,
+      title: payload.title,
+      description:
+        payload.description ||
+        `Bespoke ${catObj?.name || "interior"} crafted by Anup Interiors in ${payload.city}.`,
+      features: payload.features,
+      images: payload.images,
+      imageFileIds: payload.imageFileIds,
+      city: payload.city,
+      area: payload.area || payload.city,
+    });
+
+    const keptFileIds = new Set(payload.imageFileIds);
+    const removedFileIds = (existing.imageFileIds || []).filter(
+      (fid) => fid && !keptFileIds.has(fid)
+    );
+    if (removedFileIds.length > 0) {
+      await deleteImageKitFiles(removedFileIds);
+    }
+
+    return NextResponse.json({ item: updated });
+  } catch (err) {
+    console.error("Portfolio PUT error:", err);
+    return NextResponse.json(
+      { error: "Failed to update portfolio item." },
       { status: 500 }
     );
   }

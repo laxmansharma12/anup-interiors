@@ -9,6 +9,7 @@ export default async function HomePage() {
     <HomeClient
       festiveOffer={store.festiveOffer}
       portfolio={store.portfolio}
+      clientStories={store.clientStories}
     />
   );
 }

@@ -2,19 +2,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Quote } from "lucide-react";
-
-export interface ClientStoryItem {
-  id: string;
-  clientName: string;
-  homeType: string;
-  location: string;
-  avatar: string;
-  images: string[];
-  quote: string;
-}
+import type { ClientStory } from "@/data/siteData";
+import { getOptimizedImageUrl } from "@/lib/imageUrl";
 
 interface ClientStoriesCarouselProps {
-  stories: ClientStoryItem[];
+  stories: ClientStory[];
   onRequestQuote: (homeType: string) => void;
 }
 
@@ -103,53 +95,67 @@ export default function ClientStoriesCarousel({
         className={trackLayoutClass}
       >
         {stories.map((story) => {
-          const currentIdx = storySlide[story.id] || 0;
+          const currentIdx = Math.min(
+            storySlide[story.id] || 0,
+            Math.max(0, story.images.length - 1)
+          );
+          const heroImg = story.images[currentIdx] || story.images[0] || "";
           return (
             <div
               key={story.id}
               className={`overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-sm ${cardWidthClass}`}
             >
               <div className="relative aspect-[16/10] bg-navy-dark">
-                <img
-                  src={story.images[currentIdx]}
-                  alt={`${story.clientName} residence`}
-                  className="h-full w-full object-cover"
-                />
-                <button
-                  type="button"
-                  aria-label="Previous project photo"
-                  onClick={() =>
-                    setStorySlide((prev) => ({
-                      ...prev,
-                      [story.id]:
-                        (currentIdx - 1 + story.images.length) %
-                        story.images.length,
-                    }))
-                  }
-                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-navy shadow-md hover:bg-white"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next project photo"
-                  onClick={() =>
-                    setStorySlide((prev) => ({
-                      ...prev,
-                      [story.id]: (currentIdx + 1) % story.images.length,
-                    }))
-                  }
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-navy shadow-md hover:bg-white"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                {heroImg && (
+                  <img
+                    src={getOptimizedImageUrl(heroImg, 900, 82)}
+                    alt={`${story.clientName} residence`}
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                {story.images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      aria-label="Previous project photo"
+                      onClick={() =>
+                        setStorySlide((prev) => ({
+                          ...prev,
+                          [story.id]:
+                            (currentIdx - 1 + story.images.length) %
+                            story.images.length,
+                        }))
+                      }
+                      className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-navy shadow-md hover:bg-white"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next project photo"
+                      onClick={() =>
+                        setStorySlide((prev) => ({
+                          ...prev,
+                          [story.id]: (currentIdx + 1) % story.images.length,
+                        }))
+                      }
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-navy shadow-md hover:bg-white"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
               </div>
 
               <div className="p-5 sm:p-8">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <img
-                      src={story.avatar}
+                      src={getOptimizedImageUrl(
+                        story.avatar || "/images/anup-logo-icon-only.png",
+                        300,
+                        85
+                      )}
                       alt={story.clientName}
                       className="h-12 w-12 rounded-full object-cover ring-2 ring-gold/40 sm:h-14 sm:w-14"
                     />

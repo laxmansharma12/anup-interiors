@@ -9,6 +9,7 @@ export default async function AdminPage() {
     <AdminClient
       initialOffer={store.festiveOffer}
       initialPortfolio={store.portfolio}
+      initialStories={store.clientStories}
     />
   );
 }

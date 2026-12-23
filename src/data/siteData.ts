@@ -45,6 +45,18 @@ export interface PortfolioItem {
   featured?: boolean;
 }
 
+export interface ClientStory {
+  id: string;
+  clientName: string;
+  homeType: string;
+  location: string;
+  avatar: string;
+  avatarFileId?: string;
+  images: string[];
+  imageFileIds?: string[];
+  quote: string;
+}
+
 export interface FaqItem {
   question: string;
   answer: string;
@@ -1082,7 +1094,7 @@ export const SERVICES_OFFERED = [
   },
 ];
 
-export const CLIENT_STORIES = [
+export const CLIENT_STORIES: ClientStory[] = [
   {
     id: "story-1",
     clientName: "Mrs. Deepa Rajesh",

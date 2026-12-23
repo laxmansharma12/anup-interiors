@@ -1,8 +1,15 @@
 import fs from "fs/promises";
 import path from "path";
-import { FestiveOffer, PORTFOLIO_ITEMS, PortfolioItem } from "@/data/siteData";
+import {
+  CLIENT_STORIES,
+  ClientStory,
+  FestiveOffer,
+  PORTFOLIO_ITEMS,
+  PortfolioItem,
+} from "@/data/siteData";
 import { connectToDatabase, isMongoConfigured } from "@/lib/mongodb";
 import {
+  ClientStoryModel,
   ConsultationLeadModel,
   PortfolioItemModel,
   SiteConfigModel,
@@ -22,6 +29,7 @@ export interface SiteStore {
   festiveOffer: FestiveOffer;
   portfolio: PortfolioItem[];
   consultations: ConsultationLead[];
+  clientStories: ClientStory[];
 }
 
 const STORE_PATH = path.join(process.cwd(), "src", "data", "store.json");
@@ -38,6 +46,7 @@ const DEFAULT_STORE: SiteStore = {
   },
   portfolio: PORTFOLIO_ITEMS,
   consultations: [],
+  clientStories: CLIENT_STORIES,
 };
 
 let seedPromise: Promise<void> | null = null;
@@ -54,6 +63,9 @@ async function readLocalStore(): Promise<SiteStore> {
       consultations: Array.isArray(parsed.consultations)
         ? parsed.consultations
         : [],
+      clientStories: Array.isArray(parsed.clientStories)
+        ? parsed.clientStories
+        : CLIENT_STORIES,
     };
   } catch {
     return DEFAULT_STORE;
@@ -65,8 +77,8 @@ async function writeLocalStore(nextStore: SiteStore): Promise<void> {
 }
 
 /**
- * Ensures MongoDB has initial festive offer, portfolio items, and any existing
- * local leads the first time it connects to an empty database.
+ * Ensures MongoDB has initial festive offer, portfolio items, client stories,
+ * and any existing local leads the first time it connects.
  */
 async function ensureMongoSeeded(): Promise<void> {
   if (seedPromise) {
@@ -76,46 +88,66 @@ async function ensureMongoSeeded(): Promise<void> {
   seedPromise = (async () => {
     await connectToDatabase();
 
-    const alreadySeeded = await SiteConfigModel.exists({ key: "initialSeed" });
-    if (alreadySeeded) {
+    const [alreadySeeded, storiesAlreadySeeded] = await Promise.all([
+      SiteConfigModel.exists({ key: "initialSeed" }),
+      SiteConfigModel.exists({ key: "clientStoriesSeed" }),
+    ]);
+
+    if (alreadySeeded && storiesAlreadySeeded) {
       return;
     }
 
     const local = await readLocalStore();
 
-    const [portfolioCount, configExists, leadCount] = await Promise.all([
-      PortfolioItemModel.estimatedDocumentCount(),
-      SiteConfigModel.exists({ key: "festiveOffer" }),
-      ConsultationLeadModel.estimatedDocumentCount(),
-    ]);
+    if (!alreadySeeded) {
+      const [portfolioCount, configExists, leadCount] = await Promise.all([
+        PortfolioItemModel.estimatedDocumentCount(),
+        SiteConfigModel.exists({ key: "festiveOffer" }),
+        ConsultationLeadModel.estimatedDocumentCount(),
+      ]);
 
-    if (portfolioCount === 0 && local.portfolio.length > 0) {
-      // Insert in reverse order so sorting by {_id: -1} preserves local order
-      // while keeping newly added items at the top.
-      await PortfolioItemModel.insertMany([...local.portfolio].reverse(), {
-        ordered: false,
-      });
-    }
+      if (portfolioCount === 0 && local.portfolio.length > 0) {
+        // Insert in reverse order so sorting by {_id: -1} preserves local order
+        // while keeping newly added items at the top.
+        await PortfolioItemModel.insertMany([...local.portfolio].reverse(), {
+          ordered: false,
+        });
+      }
 
-    if (!configExists) {
-      await SiteConfigModel.create({
-        key: "festiveOffer",
-        festiveOffer: local.festiveOffer,
-      });
-    }
+      if (!configExists) {
+        await SiteConfigModel.create({
+          key: "festiveOffer",
+          festiveOffer: local.festiveOffer,
+        });
+      }
 
-    if (leadCount === 0 && local.consultations.length > 0) {
-      await ConsultationLeadModel.insertMany(
-        [...local.consultations].reverse(),
-        { ordered: false },
+      if (leadCount === 0 && local.consultations.length > 0) {
+        await ConsultationLeadModel.insertMany(
+          [...local.consultations].reverse(),
+          { ordered: false }
+        );
+      }
+
+      await SiteConfigModel.findOneAndUpdate(
+        { key: "initialSeed" },
+        { $set: { seeded: true } },
+        { upsert: true }
       );
     }
 
-    await SiteConfigModel.findOneAndUpdate(
-      { key: "initialSeed" },
-      { $set: { seeded: true } },
-      { upsert: true },
-    );
+    if (!storiesAlreadySeeded) {
+      const storyCount = await ClientStoryModel.estimatedDocumentCount();
+      if (storyCount === 0 && local.clientStories.length > 0) {
+        await ClientStoryModel.insertMany([...local.clientStories].reverse(), {
+          ordered: false,
+        });
+      }
+      await SiteConfigModel.findOneAndUpdate(
+        { key: "clientStoriesSeed" },
+        { $set: { seeded: true } },
+        { upsert: true }
+      );
+    }
   })().catch((err) => {
     seedPromise = null;
     throw err;
@@ -138,24 +170,28 @@ export async function readStore(): Promise<SiteStore> {
 
   await ensureMongoSeeded();
 
-  const [configDoc, portfolioDocs, leadDocs] = await Promise.all([
+  const [configDoc, portfolioDocs, leadDocs, storyDocs] = await Promise.all([
     SiteConfigModel.findOne({ key: "festiveOffer" }).lean(),
     PortfolioItemModel.find().sort({ _id: -1 }).lean(),
     ConsultationLeadModel.find().sort({ _id: -1 }).lean(),
+    ClientStoryModel.find().sort({ _id: -1 }).lean(),
   ]);
 
   return {
     festiveOffer: configDoc?.festiveOffer
       ? (stripMongoFields(
-          configDoc.festiveOffer as unknown as Record<string, unknown>,
+          configDoc.festiveOffer as unknown as Record<string, unknown>
         ) as unknown as FestiveOffer)
       : DEFAULT_STORE.festiveOffer,
     portfolio: portfolioDocs.map((d) =>
-      stripMongoFields(d as unknown as Record<string, unknown>),
+      stripMongoFields(d as unknown as Record<string, unknown>)
     ) as unknown as PortfolioItem[],
     consultations: leadDocs.map((d) =>
-      stripMongoFields(d as unknown as Record<string, unknown>),
+      stripMongoFields(d as unknown as Record<string, unknown>)
     ) as unknown as ConsultationLead[],
+    clientStories: storyDocs.map((d) =>
+      stripMongoFields(d as unknown as Record<string, unknown>)
+    ) as unknown as ClientStory[],
   };
 }
 
@@ -169,7 +205,7 @@ export async function writeStore(nextStore: SiteStore): Promise<void> {
   await SiteConfigModel.findOneAndUpdate(
     { key: "festiveOffer" },
     { $set: { festiveOffer: nextStore.festiveOffer } },
-    { upsert: true },
+    { upsert: true }
   );
 }
 
@@ -188,7 +224,7 @@ export async function getPortfolioItems(filters?: {
     }
     if (city && city !== "all") {
       items = items.filter(
-        (item) => item.city.toLowerCase() === city.toLowerCase(),
+        (item) => item.city.toLowerCase() === city.toLowerCase()
       );
     }
     return items;
@@ -202,18 +238,35 @@ export async function getPortfolioItems(filters?: {
   if (city && city !== "all") {
     query.city = new RegExp(
       `^${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-      "i",
+      "i"
     );
   }
 
   const docs = await PortfolioItemModel.find(query).sort({ _id: -1 }).lean();
   return docs.map((d) =>
-    stripMongoFields(d as unknown as Record<string, unknown>),
+    stripMongoFields(d as unknown as Record<string, unknown>)
   ) as unknown as PortfolioItem[];
 }
 
+export async function getPortfolioItemById(
+  id: string
+): Promise<PortfolioItem | null> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    return store.portfolio.find((item) => item.id === id) ?? null;
+  }
+
+  await ensureMongoSeeded();
+  const doc = await PortfolioItemModel.findOne({ id }).lean();
+  return doc
+    ? (stripMongoFields(
+        doc as unknown as Record<string, unknown>
+      ) as unknown as PortfolioItem)
+    : null;
+}
+
 export async function addPortfolioItem(
-  item: PortfolioItem,
+  item: PortfolioItem
 ): Promise<PortfolioItem> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -225,12 +278,40 @@ export async function addPortfolioItem(
   await ensureMongoSeeded();
   const created = await PortfolioItemModel.create(item);
   return stripMongoFields(
-    created.toObject() as unknown as Record<string, unknown>,
+    created.toObject() as unknown as Record<string, unknown>
   ) as unknown as PortfolioItem;
 }
 
-export async function deletePortfolioItem(
+export async function updatePortfolioItem(
   id: string,
+  updates: Partial<PortfolioItem>
+): Promise<PortfolioItem | null> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    const idx = store.portfolio.findIndex((item) => item.id === id);
+    if (idx === -1) return null;
+    const updated: PortfolioItem = { ...store.portfolio[idx], ...updates, id };
+    store.portfolio[idx] = updated;
+    await writeLocalStore(store);
+    return updated;
+  }
+
+  await ensureMongoSeeded();
+  const updated = await PortfolioItemModel.findOneAndUpdate(
+    { id },
+    { $set: updates },
+    { new: true }
+  ).lean();
+
+  return updated
+    ? (stripMongoFields(
+        updated as unknown as Record<string, unknown>
+      ) as unknown as PortfolioItem)
+    : null;
+}
+
+export async function deletePortfolioItem(
+  id: string
 ): Promise<PortfolioItem | null> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -244,8 +325,101 @@ export async function deletePortfolioItem(
   const deleted = await PortfolioItemModel.findOneAndDelete({ id }).lean();
   return deleted
     ? (stripMongoFields(
-        deleted as unknown as Record<string, unknown>,
+        deleted as unknown as Record<string, unknown>
       ) as unknown as PortfolioItem)
+    : null;
+}
+
+export async function getClientStories(): Promise<ClientStory[]> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    return store.clientStories;
+  }
+
+  await ensureMongoSeeded();
+  const docs = await ClientStoryModel.find().sort({ _id: -1 }).lean();
+  return docs.map((d) =>
+    stripMongoFields(d as unknown as Record<string, unknown>)
+  ) as unknown as ClientStory[];
+}
+
+export async function getClientStoryById(
+  id: string
+): Promise<ClientStory | null> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    return store.clientStories.find((s) => s.id === id) ?? null;
+  }
+
+  await ensureMongoSeeded();
+  const doc = await ClientStoryModel.findOne({ id }).lean();
+  return doc
+    ? (stripMongoFields(
+        doc as unknown as Record<string, unknown>
+      ) as unknown as ClientStory)
+    : null;
+}
+
+export async function addClientStory(story: ClientStory): Promise<ClientStory> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    store.clientStories = [story, ...store.clientStories];
+    await writeLocalStore(store);
+    return story;
+  }
+
+  await ensureMongoSeeded();
+  const created = await ClientStoryModel.create(story);
+  return stripMongoFields(
+    created.toObject() as unknown as Record<string, unknown>
+  ) as unknown as ClientStory;
+}
+
+export async function updateClientStory(
+  id: string,
+  updates: Partial<ClientStory>
+): Promise<ClientStory | null> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    const idx = store.clientStories.findIndex((s) => s.id === id);
+    if (idx === -1) return null;
+    const updated: ClientStory = { ...store.clientStories[idx], ...updates, id };
+    store.clientStories[idx] = updated;
+    await writeLocalStore(store);
+    return updated;
+  }
+
+  await ensureMongoSeeded();
+  const updated = await ClientStoryModel.findOneAndUpdate(
+    { id },
+    { $set: updates },
+    { new: true }
+  ).lean();
+
+  return updated
+    ? (stripMongoFields(
+        updated as unknown as Record<string, unknown>
+      ) as unknown as ClientStory)
+    : null;
+}
+
+export async function deleteClientStory(
+  id: string
+): Promise<ClientStory | null> {
+  if (!isMongoConfigured()) {
+    const store = await readLocalStore();
+    const target = store.clientStories.find((s) => s.id === id) ?? null;
+    store.clientStories = store.clientStories.filter((s) => s.id !== id);
+    await writeLocalStore(store);
+    return target;
+  }
+
+  await ensureMongoSeeded();
+  const deleted = await ClientStoryModel.findOneAndDelete({ id }).lean();
+  return deleted
+    ? (stripMongoFields(
+        deleted as unknown as Record<string, unknown>
+      ) as unknown as ClientStory)
     : null;
 }
 
@@ -258,12 +432,12 @@ export async function getConsultationLeads(): Promise<ConsultationLead[]> {
   await ensureMongoSeeded();
   const docs = await ConsultationLeadModel.find().sort({ _id: -1 }).lean();
   return docs.map((d) =>
-    stripMongoFields(d as unknown as Record<string, unknown>),
+    stripMongoFields(d as unknown as Record<string, unknown>)
   ) as unknown as ConsultationLead[];
 }
 
 export async function addConsultationLead(
-  lead: ConsultationLead,
+  lead: ConsultationLead
 ): Promise<ConsultationLead> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -275,7 +449,7 @@ export async function addConsultationLead(
   await ensureMongoSeeded();
   const created = await ConsultationLeadModel.create(lead);
   return stripMongoFields(
-    created.toObject() as unknown as Record<string, unknown>,
+    created.toObject() as unknown as Record<string, unknown>
   ) as unknown as ConsultationLead;
 }
 
@@ -289,13 +463,13 @@ export async function getFestiveOffer(): Promise<FestiveOffer> {
   const doc = await SiteConfigModel.findOne({ key: "festiveOffer" }).lean();
   return doc?.festiveOffer
     ? (stripMongoFields(
-        doc.festiveOffer as unknown as Record<string, unknown>,
+        doc.festiveOffer as unknown as Record<string, unknown>
       ) as unknown as FestiveOffer)
     : DEFAULT_STORE.festiveOffer;
 }
 
 export async function updateFestiveOffer(
-  offer: FestiveOffer,
+  offer: FestiveOffer
 ): Promise<FestiveOffer> {
   if (!isMongoConfigured()) {
     const store = await readLocalStore();
@@ -308,12 +482,12 @@ export async function updateFestiveOffer(
   const updated = await SiteConfigModel.findOneAndUpdate(
     { key: "festiveOffer" },
     { $set: { festiveOffer: offer } },
-    { upsert: true, new: true },
+    { upsert: true, new: true }
   ).lean();
 
   return updated?.festiveOffer
     ? (stripMongoFields(
-        updated.festiveOffer as unknown as Record<string, unknown>,
+        updated.festiveOffer as unknown as Record<string, unknown>
       ) as unknown as FestiveOffer)
     : offer;
 }
