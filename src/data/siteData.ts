@@ -97,6 +97,11 @@ export const PORTFOLIO_CATEGORIES: PortfolioCategory[] = [
     "slug": "bathroom-design",
     "name": "Bathrooms",
     "subtitle": "Spa-inspired vanities, glass enclosures, and smart storage."
+  },
+  {
+    "slug": "tv-unit",
+    "name": "TV Units",
+    "subtitle": "Statement media walls, marble panels, and bespoke wooden display cabinets."
   }
 ];
 

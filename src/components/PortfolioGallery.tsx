@@ -213,7 +213,7 @@ export default function PortfolioGallery({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 14 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative grid max-h-[88dvh] w-full max-w-5xl overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-ivory-warm shadow-2xl lg:grid-cols-12"
+              className="relative grid max-h-[90dvh] w-full max-w-5xl overflow-y-auto overscroll-contain rounded-3xl border border-white/10 bg-ivory-warm shadow-2xl lg:grid-cols-12"
             >
               <button
                 type="button"
@@ -225,8 +225,8 @@ export default function PortfolioGallery({
               </button>
 
               {/* Image Slider */}
-              <div className="relative bg-navy-dark lg:col-span-7">
-                <div className="relative aspect-[4/3] h-full min-h-[220px] w-full sm:min-h-[300px]">
+              <div className="relative flex items-center justify-center bg-navy-dark lg:col-span-7">
+                <div className="relative flex h-[54dvh] min-h-[340px] max-h-[520px] w-full items-center justify-center sm:h-[440px] lg:h-full lg:max-h-[82dvh] lg:min-h-[460px]">
                   <img
                     src={getOptimizedImageUrl(
                       activeItem.images[slideIdx] || activeItem.images[0],
@@ -234,7 +234,7 @@ export default function PortfolioGallery({
                       88
                     )}
                     alt={`${activeItem.title} view ${slideIdx + 1}`}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                   {activeItem.images.length > 1 && (
                     <>
