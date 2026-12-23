@@ -105,12 +105,12 @@ export default function ClientStoriesCarousel({
               key={story.id}
               className={`overflow-hidden rounded-3xl border border-navy/10 bg-white shadow-sm ${cardWidthClass}`}
             >
-              <div className="relative aspect-[16/10] bg-navy-dark">
+              <div className="relative flex h-[320px] items-center justify-center bg-navy-dark sm:h-[360px]">
                 {heroImg && (
                   <img
-                    src={getOptimizedImageUrl(heroImg, 900, 82)}
+                    src={getOptimizedImageUrl(heroImg, 1200, 85)}
                     alt={`${story.clientName} residence`}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                   />
                 )}
                 {story.images.length > 1 && (
